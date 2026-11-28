@@ -13,6 +13,7 @@ test("loadConfig returns proposal defaults", () => {
   const root = path.resolve("/srv/project");
   const config = loadConfig({}, root);
 
+  assert.equal(config.maxProcesses, 8);
   assert.equal(config.composeProjectDir, root);
   assert.deepEqual(config.writableGlobs, [
     "nginx-vhost/*",
@@ -38,6 +39,13 @@ test("loadConfig returns proposal defaults", () => {
     config.allowedScripts.filter((script) => config.writableGlobs.includes(script)),
     []
   );
+});
+
+test("process limit accepts positive integers only", () => {
+  assert.equal(loadConfig({ maxProcesses: 3 }).maxProcesses, 3);
+  for (const maxProcesses of [0, -1, 1.5, "8", null]) {
+    assert.throws(() => loadConfig({ maxProcesses }), /maxProcesses/);
+  }
 });
 
 test("loadConfig accepts explicit config object overrides", () => {

@@ -30,7 +30,12 @@ function parseList(value, fallback) {
 }
 
 export function loadConfig(env = process.env, cwd = process.cwd()) {
+  const maxProcesses = env.maxProcesses === undefined ? 8 : env.maxProcesses;
+  if (!Number.isInteger(maxProcesses) || maxProcesses < 1) {
+    throw new Error("maxProcesses must be a positive integer");
+  }
   return {
+    maxProcesses,
     composeProjectDir: path.resolve(cwd, env.composeProjectDir || cwd),
     writableGlobs: parseList(env.writableGlobs, DEFAULT_WRITABLE_GLOBS),
     readableGlobs: parseList(env.readableGlobs, DEFAULT_READABLE_GLOBS),

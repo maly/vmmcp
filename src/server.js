@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import { runCommand } from "./commandRunner.js";
 import { findConfigPath, loadConfig, loadConfigFile } from "./config.js";
 import { registerTools } from "./tools.js";
+import { createLifecycle } from "./lifecycle.js";
+import { createProcessPool } from "./processPool.js";
 
-export function createServer({ config = loadConfig(), runner = runCommand } = {}) {
+export function createServer({ config = loadConfig(), runner = runCommand, runTool } = {}) {
   const server = new Server(
     {
       name: "vm-mcp-devtools",
@@ -18,21 +20,34 @@ export function createServer({ config = loadConfig(), runner = runCommand } = {}
     }
   );
 
-  registerTools(server, { config, runner });
+  registerTools(server, { config, runner, runTool });
   return server;
 }
 
 export async function main() {
+  const configPath = findConfigPath(process.argv, process.cwd());
+  const config = await loadConfigFile(configPath);
+  const pool = createProcessPool({ configPath, maxProcesses: config.maxProcesses });
+  let lifecycle;
   const server = createServer({
-    config: await loadConfigFile(findConfigPath(process.argv, process.cwd()))
+    config,
+    runTool: (handler) => lifecycle.runTool(handler)
   });
+  lifecycle = createLifecycle({ server, pool });
   const transport = new StdioServerTransport();
-  await server.connect(transport);
+  transport.onmessage = () => lifecycle.message();
+  try {
+    await pool?.start();
+    await server.connect(transport);
+  } catch (error) {
+    console.error(error);
+    await lifecycle.shutdown("startup-error", 1);
+  }
 }
 
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch((error) => {
     console.error(error);
-    process.exitCode = 1;
+    process.exit(1);
   });
 }

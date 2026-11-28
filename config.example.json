@@ -1,4 +1,5 @@
 {
+  "maxProcesses": 8,
   "composeProjectDir": "/srv/example-app",
   "writableGlobs": [
     "nginx-vhost/*",

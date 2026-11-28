@@ -271,6 +271,7 @@ export function createToolDefinitions({ config, runner }) {
 }
 
 export function registerTools(server, context) {
+  const runTool = context.runTool ?? ((handler) => handler());
   const tools = createToolDefinitions(context);
   const handlers = new Map(tools.map((tool) => [tool.name, tool.handler]));
   const definitions = tools.map(({ handler: _handler, ...definition }) => definition);
@@ -285,7 +286,7 @@ export function registerTools(server, context) {
     try {
       return toolResult(
         request.params.name,
-        await handler(request.params.arguments ?? {})
+        await runTool(() => handler(request.params.arguments ?? {}))
       );
     } catch (error) {
       return toolError(error);
